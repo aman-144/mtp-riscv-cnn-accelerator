@@ -1,0 +1,20 @@
+# Icarus Verilog outputs
+*.out
+*.vcd
+*.fst
+*.vvp
+
+# C build products
+*.o
+*.exe
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Editor and operating system files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+build/

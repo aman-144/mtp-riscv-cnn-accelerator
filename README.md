@@ -1,0 +1,97 @@
+# MTP: RISC-V Memory Subsystem for a CNN Accelerator
+
+MTP is a Verilog simulation project for a small RV32I controller and memory subsystem that drives a convolution accelerator. The core executes test programs that read image values and weights, send operand pairs to a memory-mapped multiply unit, accumulate products, and store output values.
+
+The accelerator MMU is represented by `rtl/mock_mmu.v`. It is a behavioral model and is distinct from the separate systolic-array MMU, which is not included or integrated here. This repository contains simulation models and testbenches only; it has no FPGA or physical-hardware results.
+
+## Project objective
+
+The project explores the control and memory path needed to run sliding-window convolution on a small RV32I core. Stage A integrates the core with cache and DRAM. Stage B adds address routing, a weight ROM, and the mock MMU. Stage C runs convolution loops for different image, window, stride, and channel parameters.
+
+## Architecture
+
+```text
+rv32i_core_integrated
+        |
+  periph_router
+   /     |       \
+cache  nvm_rom  mock_mmu
+  |
+memory_interface
+  |
+dram_model
+```
+
+- **RV32I core** (`rtl/rv32i_core_integrated.v`) runs instructions from testbench-loaded internal instruction memory. It supports the project’s implemented subset: ADD, SUB, AND, OR, XOR, SLT, ADDI, LW, SW, BEQ, BNE, and JAL. Memory instructions stall until the external request completes.
+- **Router** (`rtl/periph_router.v`) maps data addresses 0–99 to cache/DRAM, 100–109 to the weight ROM, and 110–112 to mock-MMU registers. Unmapped addresses and unsupported ROM writes are acknowledged with zero data.
+- **Cache** (`rtl/cache.v`) is an eight-line direct-mapped, write-through cache. Read misses fetch from the memory interface; writes update the backing memory and cache line.
+- **Memory interface** (`rtl/memory_interface.v`) models a request/busy/done handshake and fixed DRAM access delay.
+- **DRAM model** (`rtl/dram_model.v`) is a synchronous 256 x 8-bit word-addressed memory model.
+- **Weight ROM** (`rtl/nvm_rom.v`) is a synchronous 256 x 8-bit ROM model. The first four entries contain the example values 3, 5, -2, and 0; other entries initialize to zero.
+- **Mock MMU** (`rtl/mock_mmu.v`) latches a signed 8-bit data operand at local address 0. A write to local address 1 latches the weight and starts one multiply. Local address 2 returns the signed product truncated to 8 bits. The core, not this mock, accumulates products.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the address map, block details, and design boundaries.
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `rtl/` | Verilog hardware models and core implementations |
+| `tb/` | Unit, integration, timing, and convolution testbenches |
+| `tools/assemble.py` | Stage B RV32I instruction encoder/program listing |
+| `tools/assemble_conv.py` | Stage C assembler and encoder self-test |
+| `c_model/` | Standalone convolution reference and interactive programs, validated `conv2d` API, and C validation test |
+| `run_all.ps1` | Windows test runner with logs and build outputs under `build/` |
+| `run_all.sh` | POSIX-shell HDL test runner |
+| `CONTRIBUTING.md` | Contribution and verification expectations |
+
+## Running the project
+
+### Windows
+
+Run from the repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run_all.ps1
+```
+
+The runner uses MSYS2 UCRT64 tools at `C:\msys64\ucrt64\bin` and Python from the current PATH. Build artifacts and logs are placed under `build/`. The C and Python checks are required by the runner. HDL compiler process failures are reported separately; when Icarus emits a runnable artifact, the runner attempts its simulation and records the compiler limitation.
+
+### Linux or macOS
+
+Install Icarus Verilog (`iverilog` and `vvp`) and run:
+
+```sh
+./run_all.sh
+```
+
+Python 3 is needed for assembler checks. A C11 compiler is needed for the C programs.
+
+### Focused C checks
+
+The shared API in `c_model/conv2d.h` takes explicit capacities for input, weight, and output buffers. It returns `0` on success and `-1` for invalid pointers, dimensions, stride, channels, overflowed size calculations, or insufficient buffer capacity.
+
+```powershell
+C:\msys64\ucrt64\bin\gcc.exe -std=c11 -Wall -Wextra -Wpedantic c_model\conv_test.c -o build\conv_test.exe
+build\conv_test.exe
+C:\msys64\ucrt64\bin\gcc.exe -std=c11 -Wall -Wextra -Wpedantic c_model\conv2d_validation_test.c -o build\conv2d_validation_test.exe
+build\conv2d_validation_test.exe
+```
+
+`conv_interactive.c` is a separate interactive example. `conv2d_validation_test.c` covers valid boundary dimensions, null pointers, invalid dimensions and stride, invalid channel count, and short buffers.
+
+## Test results
+
+The project has 12 regular HDL testbenches plus the Stage B timing test, for 13 HDL checks. In the earlier Windows Icarus 12.0 run, generated VVP artifacts ran all 13 simulations and each emitted its PASS marker. However, compiler invocations exited abnormally with `0xC0000005`; those are simulation observations, not clean compiler verification.
+
+After installing MSYS2 UCRT64 Icarus 13.0, a fresh run again had abnormal compiler exits. Eleven fresh artifacts ran with VVP and emitted PASS markers. Two benches (`cache_tb.v` and `stage_a_sync_trace_tb.v`) did not produce fresh artifacts in that run and were not simulated. The compiler issue is an environment limitation and is not represented as a successful compile check. HDL simulation/compiler verification is not required for the current project evaluation, per the project owner’s professor.
+
+The Python assembler self-test passed. With MSYS2 UCRT64 GCC 16.2.0, the minimal compiler probe passed; the standalone C convolution model, interactive C model fixture, and C validation test compiled and ran successfully. Each `run_all.ps1` execution writes its logs under `build/logs/`.
+
+## Known limitations
+
+- Simulation-only project. There are no synthesis, FPGA, area, power, or clock-speed results.
+- The systolic-array MMU and its separate clock are not present or integrated. `mock_mmu.v` only models sequential single-pair signed multiplication with 8-bit truncation.
+- Testbenches load the instruction and data memories directly. There is no boot code, loader, host interface, or trained-network weight set.
+- Memory models are small: 256 words x 8 bits, with fixed modeled delays. Stage C testbench cases use bounded data/output/weight regions and small signed values.
+- The installed Windows Icarus compiler/backend exits abnormally in this environment. See **Test results**; do not interpret VVP PASS output as proof of a clean compile process.
