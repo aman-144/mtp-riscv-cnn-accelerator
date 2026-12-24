@@ -47,7 +47,7 @@ The core fetches instructions from an instruction memory initialized by each tes
 
 ## Test organization
 
-The testbenches in `tb/` exercise individual blocks, integration stages, and Stage C convolution cases. `run_all.sh` is the POSIX-shell HDL runner. `run_all.ps1` is the Windows runner: it runs the Python self-test, compiles and simulates HDL benches, and compiles/runs the C model and validation test. It stores output and logs under `build/`. In the Windows environment used for this project, Icarus may exit abnormally after producing an artifact; the runner reports that condition separately and still attempts simulation when a fresh artifact exists. Use `-RequireHdlCompilerExit` to make compiler exit status required.
+The testbenches in `tb/` exercise individual blocks, integration stages, and Stage C convolution cases. `run_all.sh` is the POSIX-shell HDL runner. `run_all.ps1` is the Windows runner: it runs the Python self-test, compiles and simulates HDL benches, and compiles/runs the C model and validation test. It stores output and logs under `build/`. In the Windows environment used for this project, Icarus may exit abnormally after producing an artifact; the runner reports that condition separately and still attempts simulation when a fresh artifact exists. If Icarus 13 produces no artifact, the runner retries that bench with the existing Icarus 12 installation and uses its matching VVP runtime. Use `-RequireHdlCompilerExit` to make compiler exit status required.
 
 `tools/assemble.py` emits the Stage B program, while `tools/assemble_conv.py` emits the Stage C program and includes an encoder self-test. The C programs in `c_model/` are independent software references and are not built into the RTL simulation flow.
 

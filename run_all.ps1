@@ -4,6 +4,8 @@ $ErrorActionPreference = 'Stop'
 $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Iverilog = 'C:\msys64\ucrt64\bin\iverilog.exe'
 $Vvp = 'C:\msys64\ucrt64\bin\vvp.exe'
+$FallbackIverilog = 'C:\iverilog\bin\iverilog.exe'
+$FallbackVvp = 'C:\iverilog\bin\vvp.exe'
 $Gcc = 'C:\msys64\ucrt64\bin\gcc.exe'
 $Python = (Get-Command python -ErrorAction Stop).Source
 $BuildDir = Join-Path $ProjectRoot 'build'
@@ -66,9 +68,15 @@ try {
         $args = @('-g2012','-o',$output,(Join-Path 'tb' ($test.Tb + '.v')))
         foreach ($unit in $test.Rtl) { $args += (Join-Path 'rtl' ($unit + '.v')) }
         $compileOk = Invoke-ProcessLogged ($test.Name + '-compile') $Iverilog $args -NonBlockingFailure:(-not $RequireHdlCompilerExit)
+        $testVvp = $Vvp
+        if (!$compileOk -and !(Test-Path $output) -and (Test-Path $FallbackIverilog)) {
+            Write-Host "[INFO] $($test.Name): retrying with legacy Icarus 12 because Icarus 13 emitted no artifact"
+            $fallbackOk = Invoke-ProcessLogged ($test.Name + '-fallback-v12-compile') $FallbackIverilog $args -NonBlockingFailure:(-not $RequireHdlCompilerExit)
+            if (Test-Path $output) { $testVvp = $FallbackVvp }
+        }
         if ($compileOk -or (Test-Path $output)) {
             Push-Location $BuildDir
-            try { $ran = Invoke-ProcessLogged ($test.Name + '-simulate') $Vvp @($output) }
+            try { $ran = Invoke-ProcessLogged ($test.Name + '-simulate') $testVvp @($output) }
             finally { Pop-Location }
             if ($ran) {
                 $contents = Get-Content (Join-Path $LogDir ($test.Name + '-simulate.log')) -Raw
