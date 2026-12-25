@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="690" viewBox="0 0 1200 690" role="img" aria-labelledby="title desc">
+  <title id="title">Implemented MTP RTL architecture</title>
+  <desc id="desc">The integrated RV32I core sends data requests to a peripheral router. Addresses zero to ninety-nine route through the write-through cache, memory interface, and DRAM model. Addresses one hundred to one hundred nine route to the weight ROM. Addresses one hundred ten to one hundred twelve route to the mock MMU, which multiplies one signed operand pair and returns a truncated product.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0L10 5L0 10z" fill="#36536e"/></marker>
+    <marker id="arrowTeal" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0L10 5L0 10z" fill="#159b91"/></marker>
+    <style>
+      .bg{fill:#f5f8fb}.card{fill:#fff;stroke:#cbd8e4;stroke-width:2}.core{fill:#eaf2ff;stroke:#4c78bd}.route{fill:#e8f8f6;stroke:#159b91}.mem{fill:#eef5fb;stroke:#527b9e}.mmu{fill:#fff6e9;stroke:#d08b27}.head{font:700 25px 'Segoe UI',Arial,sans-serif;fill:#152638}.sub{font:400 15px 'Segoe UI',Arial,sans-serif;fill:#54697b}.label{font:700 17px 'Segoe UI',Arial,sans-serif;fill:#1b3348}.body{font:400 14px 'Segoe UI',Arial,sans-serif;fill:#4d6274}.small{font:600 13px 'Segoe UI',Arial,sans-serif;fill:#516c80}.edge{fill:none;stroke:#36536e;stroke-width:3;marker-end:url(#arrow)}.teal{fill:none;stroke:#159b91;stroke-width:3;marker-end:url(#arrowTeal)}
+    </style>
+  </defs>
+  <rect width="1200" height="690" rx="18" class="bg"/>
+  <text x="52" y="54" class="head">Implemented RTL data path</text>
+  <text x="52" y="82" class="sub">Data requests route by address. Instruction memory remains internal to the core and is initialized by testbenches.</text>
+
+  <rect x="65" y="255" width="210" height="144" rx="14" class="card core"/>
+  <text x="170" y="293" text-anchor="middle" class="label">RV32I core</text>
+  <text x="170" y="322" text-anchor="middle" class="body">rv32i_core_integrated</text>
+  <text x="170" y="348" text-anchor="middle" class="body">internal instruction memory</text>
+  <text x="170" y="372" text-anchor="middle" class="body">load/store request + stall</text>
+
+  <rect x="385" y="255" width="205" height="144" rx="14" class="card route"/>
+  <text x="487" y="293" text-anchor="middle" class="label">Peripheral router</text>
+  <text x="487" y="322" text-anchor="middle" class="body">periph_router</text>
+  <text x="487" y="348" text-anchor="middle" class="body">address decode</text>
+  <text x="487" y="372" text-anchor="middle" class="body">request / done control</text>
+
+  <path d="M275 327H385" class="edge"/><text x="330" y="311" text-anchor="middle" class="small">data request</text>
+
+  <rect x="745" y="82" width="365" height="120" rx="14" class="card mem"/>
+  <text x="927" y="119" text-anchor="middle" class="label">Weight ROM</text>
+  <text x="927" y="146" text-anchor="middle" class="body">nvm_rom · read-only synchronous model</text>
+  <text x="927" y="172" text-anchor="middle" class="small">100–109 · router local address 0–9</text>
+  <path d="M590 280H680V142H745" class="edge"/><text x="669" y="264" text-anchor="end" class="small">100–109</text>
+
+  <rect x="745" y="258" width="365" height="144" rx="14" class="card mmu"/>
+  <text x="927" y="294" text-anchor="middle" class="label">Mock MMU · multiply only</text>
+  <text x="927" y="322" text-anchor="middle" class="body">mock_mmu · signed 8-bit operands</text>
+  <text x="927" y="348" text-anchor="middle" class="body">110: D · 111: W + start</text>
+  <text x="927" y="374" text-anchor="middle" class="body">112: product, truncated to 8 bits</text>
+  <path d="M590 327H745" class="edge"/><text x="667" y="311" text-anchor="middle" class="small">110–112</text>
+
+  <rect x="745" y="482" width="365" height="134" rx="14" class="card mem"/>
+  <text x="927" y="520" text-anchor="middle" class="label">Write-through cache</text>
+  <text x="927" y="547" text-anchor="middle" class="body">cache · 8 direct-mapped lines</text>
+  <text x="927" y="573" text-anchor="middle" class="small">0–99 · misses and writes go downstream</text>
+  <path d="M590 374H665V548H745" class="edge"/><text x="672" y="532" text-anchor="end" class="small">0–99</text>
+
+  <rect x="385" y="478" width="205" height="142" rx="14" class="card mem"/>
+  <text x="487" y="516" text-anchor="middle" class="label">Memory interface</text>
+  <text x="487" y="544" text-anchor="middle" class="body">memory_interface</text>
+  <text x="487" y="570" text-anchor="middle" class="body">fixed wait-state handshake</text>
+  <text x="487" y="594" text-anchor="middle" class="small">LATENCY_CYCLES = 3</text>
+
+  <rect x="65" y="478" width="210" height="142" rx="14" class="card mem"/>
+  <text x="170" y="516" text-anchor="middle" class="label">DRAM model</text>
+  <text x="170" y="544" text-anchor="middle" class="body">dram_model</text>
+  <text x="170" y="570" text-anchor="middle" class="body">256 × 8-bit words</text>
+  <text x="170" y="594" text-anchor="middle" class="small">synchronous read</text>
+
+  <path d="M745 548H590" class="edge"/><path d="M385 548H275" class="edge"/>
+  <text x="665" y="532" text-anchor="middle" class="small">cache miss / write-through</text>
+
+  <rect x="65" y="110" width="525" height="92" rx="12" fill="#fff" stroke="#b9c9d8" stroke-dasharray="7 6"/>
+  <text x="91" y="147" class="label">Testbench setup</text>
+  <text x="91" y="176" class="body">Loads program and data into modeled memories; it is not a hardware host interface.</text>
+  <path d="M170 202V255" fill="none" stroke="#8398aa" stroke-width="2" stroke-dasharray="6 6" marker-end="url(#arrow)"/>
+
+  <text x="600" y="656" text-anchor="middle" class="sub">The real systolic-array MMU is separate, not present, and not integrated in this repository.</text>
+</svg>

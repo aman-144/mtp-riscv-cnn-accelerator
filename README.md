@@ -1,5 +1,7 @@
 # MTP: RISC-V Memory Subsystem for a CNN Accelerator
 
+![MTP project banner](docs/images/project-banner.svg)
+
 MTP is a Verilog simulation project for a small RV32I controller and memory subsystem that drives a convolution accelerator. The core executes test programs that read image values and weights, send operand pairs to a memory-mapped multiply unit, accumulate products, and store output values.
 
 The accelerator MMU is represented by `rtl/mock_mmu.v`. It is a behavioral model and is distinct from the separate systolic-array MMU, which is not included or integrated here. This repository contains simulation models and testbenches only; it has no FPGA or physical-hardware results.
@@ -8,27 +10,47 @@ The accelerator MMU is represented by `rtl/mock_mmu.v`. It is a behavioral model
 
 The project explores the control and memory path needed to run sliding-window convolution on a small RV32I core. Stage A integrates the core with cache and DRAM. Stage B adds address routing, a weight ROM, and the mock MMU. Stage C runs convolution loops for different image, window, stride, and channel parameters.
 
+## Key features
+
+- A multi-cycle RV32I core with a memory request stall path and an internal, testbench-loaded instruction memory.
+- Memory-mapped routing between the cache/DRAM path, synchronous weight ROM, and mock MMU registers.
+- An eight-line direct-mapped write-through cache and a fixed-latency memory interface.
+- Stage C convolution programs with image height/width, filter height/width, stride, and channel count loaded from modeled DRAM.
+- Standalone C reference programs and a capacity-aware `conv2d` API with invalid-input tests.
+- Unit, integration, timing, router-boundary, and convolution testbenches.
+
 ## Architecture
 
-```text
-rv32i_core_integrated
-        |
-  periph_router
-   /     |       \
-cache  nvm_rom  mock_mmu
-  |
-memory_interface
-  |
-dram_model
-```
+![Implemented RTL architecture diagram](docs/images/architecture.svg)
 
-- **RV32I core** (`rtl/rv32i_core_integrated.v`) runs instructions from testbench-loaded internal instruction memory. It supports the project’s implemented subset: ADD, SUB, AND, OR, XOR, SLT, ADDI, LW, SW, BEQ, BNE, and JAL. Memory instructions stall until the external request completes.
-- **Router** (`rtl/periph_router.v`) maps data addresses 0–99 to cache/DRAM, 100–109 to the weight ROM, and 110–112 to mock-MMU registers. Unmapped addresses and unsupported ROM writes are acknowledged with zero data.
-- **Cache** (`rtl/cache.v`) is an eight-line direct-mapped, write-through cache. Read misses fetch from the memory interface; writes update the backing memory and cache line.
-- **Memory interface** (`rtl/memory_interface.v`) models a request/busy/done handshake and fixed DRAM access delay.
-- **DRAM model** (`rtl/dram_model.v`) is a synchronous 256 x 8-bit word-addressed memory model.
-- **Weight ROM** (`rtl/nvm_rom.v`) is a synchronous 256 x 8-bit ROM model. The first four entries contain the example values 3, 5, -2, and 0; other entries initialize to zero.
-- **Mock MMU** (`rtl/mock_mmu.v`) latches a signed 8-bit data operand at local address 0. A write to local address 1 latches the weight and starts one multiply. Local address 2 returns the signed product truncated to 8 bits. The core, not this mock, accumulates products.
+### Hardware modules
+
+| Block | RTL | Implemented responsibility |
+| --- | --- | --- |
+| Integrated core | `rtl/rv32i_core_integrated.v` | Executes ADD, SUB, AND, OR, XOR, SLT, ADDI, LW, SW, BEQ, BNE, and JAL. Holds PC during a data access until `done`. |
+| Peripheral router | `rtl/periph_router.v` | Decodes the data address and routes requests to cache/DRAM, weight ROM, or mock MMU. Acknowledges unmapped addresses and ROM writes with zero data. |
+| Cache | `rtl/cache.v` | Eight-line direct-mapped, write-through cache. A miss reads through the memory interface; writes are forwarded and update the line. |
+| Memory interface | `rtl/memory_interface.v` | Request/busy/done state machine with the modeled fixed DRAM delay. |
+| DRAM model | `rtl/dram_model.v` | Synchronous, word-addressed 256 x 8-bit behavioral memory. |
+| Weight ROM | `rtl/nvm_rom.v` | Synchronous 256 x 8-bit model. Example weights are 3, 5, -2, and 0; unused entries initialize to zero. |
+| Mock MMU | `rtl/mock_mmu.v` | Accepts one signed 8-bit D/W pair, waits the modeled compute interval, and returns the signed product truncated to 8 bits. It does not accumulate. |
+
+### Execution flow
+
+1. A testbench initializes the core’s instruction memory and modeled DRAM contents.
+2. The RV32I program issues a load or store. The core presents the address, direction, and store data, then waits for the router’s completion pulse.
+3. The router selects the destination by address. Cache-region requests pass to the cache; weight reads select the ROM; MMU-register accesses select the mock multiplier.
+4. The core reads each product and accumulates it in software-visible registers. Stage C stores one convolution result per output window location in the modeled DRAM output region.
+
+The separate systolic-array MMU is not present or connected in this repository. The `mock_mmu` block shown above is the only MMU implementation included here.
+
+## Technologies
+
+- Verilog RTL with Icarus Verilog and VVP used for simulation.
+- RV32I instruction encoders written in Python 3.
+- C11 reference and interactive convolution programs.
+- PowerShell automation for Windows; Bash automation for POSIX systems.
+- MSYS2 UCRT64 GCC for the verified Windows C builds.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the address map, block details, and design boundaries.
 
@@ -36,14 +58,18 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the address map, block details, and d
 
 | Path | Purpose |
 | --- | --- |
-| `rtl/` | Verilog hardware models and core implementations |
-| `tb/` | Unit, integration, timing, and convolution testbenches |
-| `tools/assemble.py` | Stage B RV32I instruction encoder/program listing |
-| `tools/assemble_conv.py` | Stage C assembler and encoder self-test |
-| `c_model/` | Standalone convolution reference and interactive programs, validated `conv2d` API, and C validation test |
-| `run_all.ps1` | Windows test runner with logs and build outputs under `build/` |
-| `run_all.sh` | POSIX-shell HDL test runner |
-| `CONTRIBUTING.md` | Contribution and verification expectations |
+```text
+.
+├── c_model/                 C reference, interactive example, API and validation test
+├── docs/images/             README banner and RTL architecture diagram (SVG)
+├── rtl/                     Verilog core and hardware models
+├── tb/                      Unit, integration, timing and convolution testbenches
+├── tools/                   Stage B and Stage C Python assemblers
+├── ARCHITECTURE.md          Detailed address map and design boundaries
+├── CONTRIBUTING.md          Change and verification guidance
+├── run_all.ps1              Windows Python, HDL and C test runner
+└── run_all.sh               POSIX HDL test runner
+```
 
 ## Running the project
 
@@ -55,11 +81,11 @@ Run from the repository root:
 powershell -ExecutionPolicy Bypass -File .\run_all.ps1
 ```
 
-The runner uses MSYS2 UCRT64 tools at `C:\msys64\ucrt64\bin` and Python from the current PATH. Build artifacts and logs are placed under `build/`. The C and Python checks are required by the runner. HDL compiler process failures are reported separately; when Icarus emits a runnable artifact, the runner attempts its simulation and records the compiler limitation.
+The runner uses MSYS2 UCRT64 GCC and Icarus tools at `C:\msys64\ucrt64\bin` and Python from the current PATH. Build artifacts and logs go under `build/`. C and Python failures make the runner exit unsuccessfully. Icarus abnormal compiler exits are reported separately; it runs any fresh artifact and retries benches for which Icarus 13 emitted no artifact using the existing Icarus 12 compiler/runtime pair.
 
 ### Linux or macOS
 
-Install Icarus Verilog (`iverilog` and `vvp`) and run:
+Install Python 3, a C11 compiler, and Icarus Verilog (`iverilog` and `vvp`), then run:
 
 ```sh
 ./run_all.sh
@@ -118,4 +144,5 @@ Each `run_all.ps1` execution writes logs under `build/logs/`. The POSIX `run_all
 - Testbenches load the instruction and data memories directly. There is no boot code, loader, host interface, or trained-network weight set.
 - Memory models are small: 256 words x 8 bits, with fixed modeled delays. Stage C testbench cases use bounded data/output/weight regions and small signed values.
 - The installed Windows Icarus compiler/backend exits abnormally in this environment. See **Test results**; do not interpret VVP PASS output as proof of a clean compile process.
+- No waveform or simulation screenshot is checked into the repository. The included SVG files are a project banner and an implementation-based architecture diagram.
 - No license file was supplied with the project archive. A license should only be added after the project contributors confirm the intended terms.
