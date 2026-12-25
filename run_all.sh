@@ -1,8 +1,16 @@
-#!/bin/bash
-# Runs every test in this folder with Icarus Verilog. Usage: ./run_all.sh
-# Needs: iverilog and vvp (Ubuntu: sudo apt install iverilog, Mac: brew install icarus-verilog)
+#!/bin/sh
+# Runs the HDL testbench suite with Icarus Verilog. Requires iverilog and vvp on PATH.
 cd "$(dirname "$0")" || exit 1
-R=rtl; T=tb; OUT=$(mktemp -d); fail=0
+R=rtl; T=tb; fail=0
+OUT=$(mktemp -d "${TMPDIR:-/tmp}/mtp-riscv-cnn-accelerator.XXXXXX") || {
+  echo '[FAIL] could not create temporary build directory' >&2
+  exit 1
+}
+cleanup() {
+  if [ -n "$OUT" ] && [ -d "$OUT" ]; then rm -rf "$OUT"; fi
+}
+trap cleanup 0
+trap 'exit 1' HUP INT TERM
 run() {  # name, testbench, design files...
   name=$1; tb=$2; shift 2
   files=""; for f in "$@"; do files="$files $R/$f.v"; done
@@ -33,4 +41,4 @@ echo; echo "Stage A result:"; grep "Final" "$OUT/stage_a.log"
 echo "Stage B result:"; grep "Final" "$OUT/stage_b.log"
 echo "Timing (ticks per core access, Stage B):"; grep "TIMING" "$OUT/timing.log" | head -5; grep "parked" "$OUT/timing.log"
 [ $fail -eq 0 ] && echo "ALL TEST GROUPS PASSED" || echo "SOME TESTS FAILED"
-rm -f *.vcd 2>/dev/null; exit $fail
+exit $fail

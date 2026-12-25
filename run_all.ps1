@@ -40,7 +40,7 @@ function Invoke-ProcessLogged {
 }
 
 if (!(Test-Path $Iverilog) -or !(Test-Path $Vvp) -or !(Test-Path $Gcc)) {
-    throw 'Required compiler executable is missing. Expected Icarus/VVP under C:\iverilog\bin and GCC under C:\MinGW\bin.'
+    throw 'Required compiler executable is missing. Expected Icarus, VVP, and GCC under C:\msys64\ucrt64\bin. The optional Icarus 12 fallback uses C:\iverilog\bin.'
 }
 
 Push-Location $ProjectRoot

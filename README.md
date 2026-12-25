@@ -1,7 +1,5 @@
 # MTP: RISC-V Memory Subsystem for a CNN Accelerator
 
-![MTP project banner](docs/images/project-banner.svg)
-
 MTP is a Verilog simulation project for a small RV32I controller and memory subsystem that drives a convolution accelerator. The core executes test programs that read image values and weights, send operand pairs to a memory-mapped multiply unit, accumulate products, and store output values.
 
 The accelerator MMU is represented by `rtl/mock_mmu.v`. It is a behavioral model and is distinct from the separate systolic-array MMU, which is not included or integrated here. This repository contains simulation models and testbenches only; it has no FPGA or physical-hardware results.
@@ -61,12 +59,11 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the address map, block details, and d
 ```text
 .
 ├── c_model/                 C reference, interactive example, API and validation test
-├── docs/images/             README banner and RTL architecture diagram (SVG)
+├── docs/images/             RTL architecture diagram (SVG)
 ├── rtl/                     Verilog core and hardware models
 ├── tb/                      Unit, integration, timing and convolution testbenches
 ├── tools/                   Stage B and Stage C Python assemblers
 ├── ARCHITECTURE.md          Detailed address map and design boundaries
-├── CONTRIBUTING.md          Change and verification guidance
 ├── run_all.ps1              Windows Python, HDL and C test runner
 └── run_all.sh               POSIX HDL test runner
 ```
@@ -81,23 +78,24 @@ Run from the repository root:
 powershell -ExecutionPolicy Bypass -File .\run_all.ps1
 ```
 
-The runner uses MSYS2 UCRT64 GCC and Icarus tools at `C:\msys64\ucrt64\bin` and Python from the current PATH. Build artifacts and logs go under `build/`. C and Python failures make the runner exit unsuccessfully. Icarus abnormal compiler exits are reported separately; it runs any fresh artifact and retries benches for which Icarus 13 emitted no artifact using the existing Icarus 12 compiler/runtime pair.
+The runner expects GCC, Icarus 13, and VVP under `C:\msys64\ucrt64\bin`; it can fall back to Icarus 12 and its matching VVP under `C:\iverilog\bin` when Icarus 13 emits no artifact. Python must be on `PATH`. Build outputs and logs go under the ignored `build/` directory. C and Python failures make the runner exit unsuccessfully. Icarus abnormal compiler exits are reported separately from simulation results.
 
 ### Linux or macOS
 
-Install Python 3, a C11 compiler, and Icarus Verilog (`iverilog` and `vvp`), then run:
+Install Icarus Verilog (`iverilog` and `vvp`), then run the HDL checks:
 
 ```sh
 ./run_all.sh
 ```
 
-Python 3 is needed for assembler checks. A C11 compiler is needed for the C programs.
+`run_all.sh` runs HDL checks only. It creates a unique temporary build directory under `$TMPDIR` (or `/tmp`) and removes only that directory on exit. Python 3 is needed to run the assembler self-test manually; a C11 compiler is needed for the C programs.
 
 ### Focused C checks
 
 The shared API in `c_model/conv2d.h` takes explicit capacities for input, weight, and output buffers. It returns `0` on success and `-1` for invalid pointers, dimensions, stride, channels, overflowed size calculations, or insufficient buffer capacity.
 
 ```powershell
+New-Item -ItemType Directory -Force build | Out-Null
 C:\msys64\ucrt64\bin\gcc.exe -std=c11 -Wall -Wextra -Wpedantic c_model\conv_test.c -o build\conv_test.exe
 build\conv_test.exe
 C:\msys64\ucrt64\bin\gcc.exe -std=c11 -Wall -Wextra -Wpedantic c_model\conv2d_validation_test.c -o build\conv2d_validation_test.exe
@@ -135,7 +133,7 @@ The latest Windows runner execution reported these simulation results:
 | `c_model/conv_interactive.c` build and fixture-driven run | PASS with MSYS2 UCRT64 GCC 16.2.0 |
 | `c_model/conv2d_validation_test.c` build and run | PASS with MSYS2 UCRT64 GCC 16.2.0 |
 
-Each `run_all.ps1` execution writes logs under `build/logs/`. The POSIX `run_all.sh` runs HDL checks only.
+Each `run_all.ps1` execution writes logs under `build/logs/`. The POSIX `run_all.sh` runs HDL checks only and removes its own temporary build directory when it exits.
 
 ## Known limitations
 
@@ -144,5 +142,5 @@ Each `run_all.ps1` execution writes logs under `build/logs/`. The POSIX `run_all
 - Testbenches load the instruction and data memories directly. There is no boot code, loader, host interface, or trained-network weight set.
 - Memory models are small: 256 words x 8 bits, with fixed modeled delays. Stage C testbench cases use bounded data/output/weight regions and small signed values.
 - The installed Windows Icarus compiler/backend exits abnormally in this environment. See **Test results**; do not interpret VVP PASS output as proof of a clean compile process.
-- No waveform or simulation screenshot is checked into the repository. The included SVG files are a project banner and an implementation-based architecture diagram.
+- No waveform or simulation screenshot is checked into the repository. `docs/images/architecture.svg` is the source-based architecture diagram.
 - No license file was supplied with the project archive. A license should only be added after the project contributors confirm the intended terms.
