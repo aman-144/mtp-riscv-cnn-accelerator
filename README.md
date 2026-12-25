@@ -82,11 +82,34 @@ build\conv2d_validation_test.exe
 
 ## Test results
 
-The project has 12 regular HDL testbenches plus the Stage B timing test, for 13 HDL checks. In the earlier Windows Icarus 12.0 run, generated VVP artifacts ran all 13 simulations and each emitted its PASS marker. However, compiler invocations exited abnormally with `0xC0000005`; those are simulation observations, not clean compiler verification.
+The latest Windows runner execution reported these simulation results:
 
-After installing MSYS2 UCRT64 Icarus 13.0, fresh compiler invocations still exited abnormally. In the latest runner execution, Icarus 13 emitted fresh artifacts for 11 benches and those simulations emitted PASS markers. It emitted no artifact for `cache_tb.v` or `stage_a_sync_trace_tb.v`; the runner retried those two with the existing Icarus 12 installation, which also exited abnormally but produced fresh artifacts. Both fallback simulations emitted PASS markers. Thus all 13 simulation checks ran and emitted PASS markers in the latest execution, while **none of the 13 compiler invocations had a clean exit status**. The runner does not treat simulation output as compiler success. HDL compiler verification is not required for the current project evaluation, per the project owner’s professor.
+| Check | Testbench source | VVP result |
+| --- | --- | --- |
+| DRAM model | `tb/dram_model_tb.v` | PASS |
+| Weight ROM | `tb/nvm_rom_tb.v` | PASS |
+| Memory interface | `tb/memory_interface_tb.v` | PASS |
+| Cache | `tb/cache_tb.v` | PASS (Icarus 12 fallback) |
+| Standalone core | `tb/rv32i_core_tb.v` | PASS |
+| Mock MMU | `tb/mock_mmu_tb.v` | PASS |
+| Router and ROM | `tb/router_nvm_tb.v` | PASS |
+| Full router integration | `tb/router_full_tb.v` | PASS |
+| Stage A integration | `tb/stage_a_integration_tb.v` | PASS |
+| Stage A synchronization trace | `tb/stage_a_sync_trace_tb.v` | PASS (Icarus 12 fallback) |
+| Stage B integration | `tb/stage_b_integration_tb.v` | PASS |
+| Stage C convolution | `tb/stage_c_conv_tb.v` | PASS; eight parameter cases |
+| Stage B timing | `tb/stage_b_timing_tb.v` with `tb/stage_b_integration_tb.v` | PASS |
 
-The Python assembler self-test passed. With MSYS2 UCRT64 GCC 16.2.0, the minimal compiler probe passed; the standalone C convolution model, interactive C model fixture, and C validation test compiled and ran successfully. Each `run_all.ps1` execution writes its logs under `build/logs/`.
+**Compiler limitation:** Every one of the 13 Icarus compile invocations in that run exited abnormally with Windows status `0xC0000005`. Icarus 13 produced artifacts for 11 checks. It produced none for the cache and Stage A synchronization checks, so the runner retried those with Icarus 12; its compiler also exited abnormally, but the fresh artifacts ran successfully. These are observed VVP results, not successful compiler exit checks. The runner keeps the statuses separate. HDL compiler verification is not required for the current project evaluation, per the project owner’s professor.
+
+| Non-HDL check | Result |
+| --- | --- |
+| `tools/assemble_conv.py --selftest` | PASS; 11 known instruction encodings matched |
+| `c_model/conv_test.c` build and run | PASS with MSYS2 UCRT64 GCC 16.2.0 |
+| `c_model/conv_interactive.c` build and fixture-driven run | PASS with MSYS2 UCRT64 GCC 16.2.0 |
+| `c_model/conv2d_validation_test.c` build and run | PASS with MSYS2 UCRT64 GCC 16.2.0 |
+
+Each `run_all.ps1` execution writes logs under `build/logs/`. The POSIX `run_all.sh` runs HDL checks only.
 
 ## Known limitations
 
@@ -95,3 +118,4 @@ The Python assembler self-test passed. With MSYS2 UCRT64 GCC 16.2.0, the minimal
 - Testbenches load the instruction and data memories directly. There is no boot code, loader, host interface, or trained-network weight set.
 - Memory models are small: 256 words x 8 bits, with fixed modeled delays. Stage C testbench cases use bounded data/output/weight regions and small signed values.
 - The installed Windows Icarus compiler/backend exits abnormally in this environment. See **Test results**; do not interpret VVP PASS output as proof of a clean compile process.
+- No license file was supplied with the project archive. A license should only be added after the project contributors confirm the intended terms.
